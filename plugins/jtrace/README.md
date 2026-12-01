@@ -25,11 +25,12 @@ each note's copy a little differently.
   morph into one another (a triangle to a square to a pentagon...).
 - **Solids**: Cube, Tetrahedron, Octahedron, Icosahedron, Torus Knot, Globe and Hypercube, wireframes
   turning in depth (the hypercube rotating through the fourth dimension).
-- **Scenes**: Christmas, a simple line drawing made for a scope: a cottage with its door open, a
-  tree with a star, a fire in the hearth, a present, lights along the gable, snowy hills with a pine,
-  falling snow, and a crescent moon with a few stars. The camera drifts through it on a one-minute
-  loop: from the fire back across the room and out through the door, up to see the house under the
-  moon, round the garden and back in. A scene has eight layers (House, Tree, Fireplace, Presents,
+- **Scenes**: Christmas, a simple line drawing made for a scope: a cottage with its door open and a
+  wreath under the gable, lights swagged along the roof, a big tree with a star, garlands and
+  baubles, a wrapped present beneath it, stockings hung over the fire, a snowman in the snow, falling
+  flakes, and Santa's sleigh and reindeer crossing the crescent moon. The camera drifts through it on
+  a one-minute loop: from the fire back across the room and out through the door, up to see the house
+  under the moon, round the garden and back in. A scene has eight layers (House, Tree, Fireplace, Presents,
   Lights, Outdoors, Snow and Sky), all seen through the same moving camera. With Share or Sum **each
   note draws one**, so more notes fill the scene in; with Mono the whole scene is always drawn. The
   house is solid, though drawn in wire: its walls and roof hide what's behind them, so from outside
