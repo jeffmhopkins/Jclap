@@ -130,6 +130,8 @@ public:
       time_ = 0.0;
       output_.setSampleRate(sampleRate);
       output_.reset();
+      whole_.setSampleRate(sampleRate);
+      whole_.stop();
       for (OutputStage &o : noteOutputs_) {
          o.setSampleRate(sampleRate);
          o.reset();
@@ -140,6 +142,7 @@ public:
    }
 
    void reset() override {
+      whole_.stop();
       for (Slot &s : slots_)
          s.voice.reset();
       for (ChannelState &c : channels_)
@@ -366,6 +369,7 @@ public:
             anyNoteOut = true;
          }
       }
+      noteOutsUsed_ = anyNoteOut;
 
       // Events are sample accurate: render up to each one, then apply it.
       const clap_input_events_t *in = proc->in_events;
@@ -435,6 +439,8 @@ private:
          active[v] = slots_[v].voice.isActive();
          wrapped[v] = active[v] && slots_[v].voice.step(time_);
       }
+      if (whole_.active())
+         whole_.step(time_);
       time_ += 1.0 / sampleRate_;
       if (!share_) {
          // SUM: every note's drawing added together, the classic oscilloscope-music way. Two notes
@@ -453,8 +459,14 @@ private:
          TraceVoice &operator[](int i) { return slots[i].voice; }
       } voices{slots_};
       if (mono_) {
+         // A scene is drawn whole; a figure, every note's copy.
          const int lead = leadVoice();
-         monoPoint(voices, active, kVoiceCount, lead, x, y);
+         if (whole_.active()) {
+            if (lead >= 0)
+               whole_.point(slots_[lead].voice.phase(), slots_[lead].voice.increment(), x, y);
+         } else {
+            monoPoint(voices, active, kVoiceCount, lead, x, y);
+         }
          monoFocus_.process(lead >= 0 ? slots_[lead].voice.smoothing() : 1.0f, x, y);
          return;
       }
@@ -484,7 +496,10 @@ private:
                lead = v;
          float x = 0.0f, y = 0.0f;
          if (lead >= 0) {
-            monoPoint(voices, active, kVoiceCount, lead, x, y);
+            if (whole_.active())
+               whole_.point(slots_[lead].voice.phase(), slots_[lead].voice.increment(), x, y);
+            else
+               monoPoint(voices, active, kVoiceCount, lead, x, y);
             noteFocus_[place].process(slots_[lead].voice.smoothing(), x, y);
          }
          noteOutputs_[place].process(x, y);
@@ -503,6 +518,8 @@ private:
       beam_.setSlice(value(kSlice) / 1000.0, sampleRate_);
       for (OutputStage &o : noteOutputs_)
          o.configure([this](clap_id id) { return value(id); });
+      // MONO and the per-note outputs draw a scene whole.
+      whole_.configure(settingsFrom([this](clap_id id) { return value(id); }), mono_ || noteOutsUsed_, time_);
       for (Slot &s : slots_) {
          if (s.voice.isActive())
             configure(s);
@@ -972,6 +989,8 @@ private:
    OutputStage output_;
    bool share_ = true, mono_ = false;
    Focus monoFocus_;
+   WholeScene whole_;
+   bool noteOutsUsed_ = false;
    // The per-note outputs: each note's own trace drawing every note's picture (as MONO does), so
    // each output is one clean pitch with the whole picture.
    OutputStage noteOutputs_[kVoiceCount];

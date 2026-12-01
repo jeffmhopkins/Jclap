@@ -57,7 +57,7 @@ finer; a higher one is coarser but steadier. OCTAVE and TUNE shift every note.
 
 | Control | Range | Does |
 |---|---|---|
-| POLY | Share, Sum, Mono | **Share**: notes take turns on the beam, so each draws its own picture on the scope (and the sound is a buzz of all of them). **Sum**: they add, for the classic oscilloscope-music sound (on a scope, a blend of the pictures). **Mono**: the newest note is the pitch, and each of its traces draws every held note's picture in turn, so the tune is the one pitch heard and the other notes choose what's drawn (see [Melody and Mono](#melody-and-mono)) |
+| POLY | Share, Sum, Mono | **Share**: notes take turns on the beam, so each draws its own picture on the scope (and the sound is a buzz of all of them). **Sum**: they add, for the classic oscilloscope-music sound (on a scope, a blend of the pictures). **Mono**: the newest note is the pitch, and each of its traces draws the whole picture (a scene's every part; with figures, every held note's copy), so the tune is the one pitch heard (see [Melody and Mono](#melody-and-mono)) |
 | SIZE | 0 to 100% | How big the picture is |
 | DRAW | 5 to 100% | How much of each trace is drawn |
 | SPREAD | 0 to 100% | How far apart each note's copy of a figure sits, on a ring round the centre (not for scenes) |
@@ -74,14 +74,19 @@ On an XY scope the sound *is* the picture: the pitch you hear is how many times 
 waveform repeats. With Share, the beam hops between the notes' pictures every few milliseconds, so
 no note repeats for long, and what you hear is mostly a low buzz at the rate it hops. Mono fixes
 that: one trace at the melody note's pitch draws the whole picture, so the output repeats exactly at
-that pitch. The trade is detail: a trace has 48,000 ÷ pitch samples at 48 kHz (about 180 for C4) for
-everything on screen, so higher notes draw a coarser picture. Christmas Carol is the scene in Mono.
+that pitch. In a scene, Mono always draws the whole scene, so nothing comes and goes as the notes
+change. The trade is detail: a trace has 48,000 ÷ pitch samples at 48 kHz (about 180 for C4, 370 for
+C3) for everything on screen, so higher notes draw a coarser picture; Christmas Carol, the scene in
+Mono, plays an octave down for that reason. Each sample is the beam's average over the stretch of
+path it covers rather than a point on it, so a fast trace rounds its corners the same way every time
+round instead of shimmering.
 
 ## Per-note outputs
 
 Besides the main pair, JTrace has eight more stereo outputs, **Note 1** to **Note 8** (X left, Y
 right). Output N is the N-th sounding note (by its place, the order notes took) drawing the whole
-picture, every held note's part, at its **own** pitch, the way Mono does for the newest note. So
+picture (a whole scene, or every held note's figure) at its **own** pitch, the way Mono does for the
+newest note. So
 each output is one clean note with the full scene, and any one of them can go to a scope. In a host
 that supports multiple outputs (Bitwig: the device's chain/outputs), route the ones you want.
 

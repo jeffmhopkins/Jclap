@@ -109,6 +109,27 @@ private:
    uint32_t held_ = 0, slice_ = 144, overrun_ = 1440;
 };
 
+// The beam's place for one sample: the average of the path over the stretch the sample covers (the
+// `width` of phase up to `phase`), not just the point at its end. A fast trace has few samples, and
+// point samples land on different spots of each corner every time round (the pitch rarely divides
+// the sample rate), so corners shimmer and bend; averaged, every trace is drawn alike.
+template <typename Picture>
+void boxPoint(const Picture &picture, double phase, double width, float &x, float &y) {
+   constexpr int kTaps = 4;
+   float sx = 0.0f, sy = 0.0f;
+   for (int k = 0; k < kTaps; ++k) {
+      double p = phase - width * (k + 0.5) / kTaps;
+      if (p < 0.0)
+         p += 1.0;
+      float px, py;
+      picture.rawPoint(p, px, py);
+      sx += px;
+      sy += py;
+   }
+   x = sx / kTaps;
+   y = sy / kTaps;
+}
+
 // MONO: one trace at the lead note's pitch draws every sounding note's picture, one after another
 // along the trace, each given time by its length so the beam keeps one speed. The output repeats
 // exactly at the lead's pitch, so that is the one note heard, and every note's picture shows.
@@ -132,7 +153,9 @@ int monoPoint(Voices &voices, const bool *active, int count, int lead, float &x,
       if (len <= 0.0f)
          continue;
       if (target < len) {
-         voices[v].rawPoint(target / len, x, y);
+         // Averaged over the sample's stretch of the whole trace, as boxPoint does.
+         const float width = float(voices[lead].increment()) * total / len;
+         boxPoint(voices[v], target / len, std::min(width, 1.0f), x, y);
          return v;
       }
       target -= len;
@@ -295,13 +318,14 @@ public:
    // Where the trace is, 0..1, and the length of what it draws (on screen, with any blanking): MONO
    // spreads one note's trace over every note's picture by these.
    double phase() const { return phase_; }
+   double increment() const { return increment_; }
    float pathLength() const { return total_; }
 
    // Where this voice's beam is now, in -1..1 (before the output level). The beam runs at one speed
    // across the screen along the lines it can see, and jumps (in no time) across the rest.
    void point(float &x, float &y) {
       float px = 0.0f, py = 0.0f;
-      rawPoint(phase_, px, py);
+      boxPoint(*this, phase_, increment_, px, py);
       if (fresh_ || smooth_ >= 1.0f) {
          sx_ = px;
          sy_ = py;
@@ -455,6 +479,82 @@ private:
    bool fresh_ = true;
    int slot_ = 0, key_ = 60, placeDue_ = 0;
    uint32_t random_ = 1;
+};
+
+// A scene drawn whole, every part of it, for MONO and the per-note outputs: one hidden voice per part,
+// held on, all on the shared clock and seen through the one camera. A note traces it at its own
+// pitch (by its phase), so the whole scene shows whichever notes are playing, and nothing in it
+// comes and goes with the notes.
+class WholeScene {
+public:
+   static constexpr int kMaxParts = 8;
+
+   void setSampleRate(double sampleRate) {
+      for (int k = 0; k < kMaxParts; ++k) {
+         parts_[k].setSampleRate(sampleRate);
+         parts_[k].setSeed(0x85ebca6bu * (k + 1));
+      }
+   }
+   // Takes the notes' settings. The parts hold on as long as the shape is a scene and `wanted`.
+   void configure(VoiceSettings s, bool wanted, double clock) {
+      const Figure &fig = figures()[std::clamp(s.shape, 0, int(figures().size()) - 1)];
+      const int count = (wanted && fig.scene) ? std::min(kMaxParts, int(fig.parts.size())) : 0;
+      if (count != count_ || &fig != figure_)
+         stop();
+      figure_ = &fig;
+      s.restartOnNote = false;
+      s.pickByKey = false;
+      s.envToDraw = 0.0;
+      s.attack = 0.001;
+      s.decay = 0.001;
+      s.sustain = 1.0;
+      s.release = 0.001;
+      for (int k = 0; k < count; ++k) {
+         parts_[k].configure(s);
+         if (!parts_[k].isActive())
+            parts_[k].start(60.0, 1.0, k, k, clock);
+      }
+      count_ = count;
+   }
+   void stop() {
+      for (TraceVoice &v : parts_)
+         v.reset();
+      count_ = 0;
+   }
+   bool active() const { return count_ > 0; }
+   void step(double clock) {
+      for (int k = 0; k < count_; ++k)
+         parts_[k].step(clock);
+   }
+   // FOCUS's smoothing, as the notes hear it.
+   float smoothing() const { return parts_[0].smoothing(); }
+   // Where the beam is for a sample ending at `phase` (0..1) of one trace of the whole scene, `width`
+   // of a trace long (see boxPoint), unsmoothed.
+   void point(double phase, double width, float &x, float &y) const { boxPoint(*this, phase, width, x, y); }
+   void rawPoint(double phase, float &x, float &y) const {
+      x = y = 0.0f;
+      float total = 0.0f;
+      for (int k = 0; k < count_; ++k)
+         total += parts_[k].pathLength();
+      if (total <= 0.0f)
+         return;
+      float target = float(phase) * total;
+      for (int k = 0; k < count_; ++k) {
+         const float len = parts_[k].pathLength();
+         if (len <= 0.0f)
+            continue;
+         if (target < len) {
+            parts_[k].rawPoint(target / len, x, y);
+            return;
+         }
+         target -= len;
+      }
+   }
+
+private:
+   TraceVoice parts_[kMaxParts];
+   const Figure *figure_ = nullptr;
+   int count_ = 0;
 };
 
 } // namespace jtrace

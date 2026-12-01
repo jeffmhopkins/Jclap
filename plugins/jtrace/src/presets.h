@@ -82,7 +82,7 @@ inline const std::vector<Preset> &factoryPresets() {
                     {kAttack, 30}, {kRelease, 2500}, {kVelocity, 0.2}, {kSlice, 2.0}}});
       // MONO: the tune sets the pitch of the whole scene, and the held notes choose what's drawn.
       p.push_back({"Christmas Carol", "Scenes",
-                   {{kShape, kChristmas}, {kPoly, kMono}, {kRestart, kNote}, {kSize, 0.95}, {kAttack, 5},
+                   {{kShape, kChristmas}, {kPoly, kMono}, {kRestart, kNote}, {kSize, 0.95}, {kOctave, -1}, {kAttack, 5},
                     {kRelease, 600}, {kVelocity, 0.0}}});
       p.push_back({"Drawn In Snow", "Scenes",
                    {{kShape, kChristmas}, {kRestart, kNote}, {kSize, 0.95}, {kAttack, 1500},

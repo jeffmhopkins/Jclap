@@ -47,6 +47,9 @@ inline std::vector<float> renderXY(const std::vector<double> &values, const Offl
    // MONO: the last note's trace draws every note's picture.
    const bool mono = poly == 2;
    Focus focus;
+   WholeScene whole;
+   whole.setSampleRate(r.sampleRate);
+   whole.configure(vs, poly == 2, 0.0);
    share.setSlice(value(kSlice) / 1000.0, r.sampleRate);
    const bool sum = poly == 1;
    OutputStage output;
@@ -63,6 +66,8 @@ inline std::vector<float> renderXY(const std::vector<double> &values, const Offl
          active[v] = voices[v].isActive();
          wrapped[v] = active[v] && voices[v].step(time);
       }
+      if (whole.active())
+         whole.step(time);
       time += 1.0 / r.sampleRate;
       float x = 0.0f, y = 0.0f;
       if (sum) {
@@ -74,7 +79,10 @@ inline std::vector<float> renderXY(const std::vector<double> &values, const Offl
                y += py;
             }
       } else if (mono) {
-         monoPoint(voices, active, kVoices, count - 1, x, y);
+         if (whole.active())
+            whole.point(voices[count - 1].phase(), voices[count - 1].increment(), x, y);
+         else
+            monoPoint(voices, active, kVoices, count - 1, x, y);
          focus.process(voices[count - 1].smoothing(), x, y);
       } else {
          const int beam = share.next(voices, active, wrapped, kVoices);
