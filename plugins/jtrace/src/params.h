@@ -73,7 +73,7 @@ constexpr int kCalibrate = 14;
 inline const char *const kAnimateNames[] = {"Morph", "Step", "Freeze"};
 inline const char *const kRestartNames[] = {"Free", "Note"};
 inline const char *const kPickNames[] = {"Order", "Key"};
-inline const char *const kPolyNames[] = {"Share", "Sum"};
+inline const char *const kPolyNames[] = {"Share", "Sum", "Mono"};
 inline const char *const kCouplingNames[] = {"DC", "AC"};
 inline const char *const kOffOnNames[] = {"Off", "On"};
 // AC coupling: the picture is kept centred by a high pass this low, as an AC-coupled interface's
@@ -103,7 +103,7 @@ inline const jclap::core::ParamDef kParams[kParamCount] = {
    {kSpread, "Spread", "Beam", 0.0, 1.0, 0.5, kMod},
    {kPerspective, "Perspective", "Beam", 0.0, 1.0, 0.5, kMod},
    {kFocus, "Focus", "Beam", 0.0, 1.0, 1.0, kMod},
-   {kPoly, "Poly", "Beam", 0.0, 1.0, 0.0, kGlobalChoice},
+   {kPoly, "Poly", "Beam", 0.0, 2.0, 0.0, kGlobalChoice},
    {kSlice, "Slice", "Beam", 0.5, 20.0, 3.0, kGlobalMod},
    {kOctave, "Octave", "Pitch", -3.0, 3.0, 0.0, kStepped},
    {kTune, "Tune", "Pitch", -12.0, 12.0, 0.0, kStepped},
@@ -139,7 +139,7 @@ inline const char *const *choiceNames(clap_id id, int &count) {
       count = 2;
       return kPickNames;
    case kPoly:
-      count = 2;
+      count = 3;
       return kPolyNames;
    case kCoupling:
       count = 2;

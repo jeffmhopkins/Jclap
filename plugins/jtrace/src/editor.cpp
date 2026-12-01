@@ -261,13 +261,15 @@ private:
 
    void buildBeam() {
       add<ui::Section>({480, 292, 468, 232}, "BEAM");
-      tips_.add(segments(kPoly, "POLY", {"SHARE", "SUM"}, kAmber, {492, 330, 140, 26}),
+      tips_.add(segments(kPoly, "POLY", {"SHARE", "SUM", "MONO"}, kAmber, {492, 330, 216, 26}),
                 "SHARE: notes take turns on the beam, so each draws its own picture on a real scope. SUM: "
-                "they add, for the oscilloscope-music sound.");
-      tips_.add(segments(kRestart, "RESTART", {"FREE", "NOTE"}, kAmber, {644, 330, 140, 26}),
+                "they add, for the oscilloscope-music sound. MONO: one trace at the newest note's pitch "
+                "draws every note's picture, so the tune is the one pitch heard and the held notes choose "
+                "what's drawn.");
+      tips_.add(segments(kRestart, "RESTART", {"FREE", "NOTE"}, kAmber, {720, 330, 102, 26}),
                 "FREE: every note follows one running clock. NOTE: each note's picture starts from the "
                 "beginning.");
-      tips_.add(segments(kPick, "PICK", {"ORDER", "KEY"}, kAmber, {796, 330, 140, 26}),
+      tips_.add(segments(kPick, "PICK", {"ORDER", "KEY"}, kAmber, {834, 330, 102, 26}),
                 "Which part of a scene a note draws: the next one free, or by key (C to G pick the parts).");
       const auto cells = ui::row({492, 368, 444, 148}, 6);
       tips_.add(knob(kSize, "SIZE", kAmber, cells[0]), "How big the picture is.");

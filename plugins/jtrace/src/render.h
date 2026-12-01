@@ -43,8 +43,12 @@ inline std::vector<float> renderXY(const std::vector<double> &values, const Offl
    for (int v = 0; v < count; ++v)
       voices[v].start(r.notes[v] + 12.0 * octave + tune, 1.0, v, r.notes[v], 0.0);
    BeamShare share;
+   const int poly = int(value(kPoly) + 0.5);
+   // MONO: the last note's trace draws every note's picture.
+   const bool mono = poly == 2;
+   Focus focus;
    share.setSlice(value(kSlice) / 1000.0, r.sampleRate);
-   const bool sum = value(kPoly) >= 0.5;
+   const bool sum = poly == 1;
    OutputStage output;
    output.setSampleRate(r.sampleRate);
    output.configure(value);
@@ -69,6 +73,9 @@ inline std::vector<float> renderXY(const std::vector<double> &values, const Offl
                x += px;
                y += py;
             }
+      } else if (mono) {
+         monoPoint(voices, active, kVoices, count - 1, x, y);
+         focus.process(voices[count - 1].smoothing(), x, y);
       } else {
          const int beam = share.next(voices, active, wrapped, kVoices);
          if (beam >= 0)

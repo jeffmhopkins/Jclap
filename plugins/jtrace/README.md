@@ -57,7 +57,7 @@ finer; a higher one is coarser but steadier. OCTAVE and TUNE shift every note.
 
 | Control | Range | Does |
 |---|---|---|
-| POLY | Share, Sum | **Share**: notes take turns on the beam, so each draws its own picture on the scope. **Sum**: they add, for the classic oscilloscope-music sound (on a scope, a blend of the pictures) |
+| POLY | Share, Sum, Mono | **Share**: notes take turns on the beam, so each draws its own picture on the scope (and the sound is a buzz of all of them). **Sum**: they add, for the classic oscilloscope-music sound (on a scope, a blend of the pictures). **Mono**: the newest note is the pitch, and each of its traces draws every held note's picture in turn, so the tune is the one pitch heard and the other notes choose what's drawn (see [Melody and Mono](#melody-and-mono)) |
 | SIZE | 0 to 100% | How big the picture is |
 | DRAW | 5 to 100% | How much of each trace is drawn |
 | SPREAD | 0 to 100% | How far apart each note's copy of a figure sits, on a ring round the centre (not for scenes) |
@@ -68,10 +68,28 @@ finer; a higher one is coarser but steadier. OCTAVE and TUNE shift every note.
 The beam moves at the same speed along every line, so a picture is evenly bright, and it jumps
 between strokes (and over anything out of sight) without spending time on the way.
 
+## Melody and Mono
+
+On an XY scope the sound *is* the picture: the pitch you hear is how many times a second the
+waveform repeats. With Share, the beam hops between the notes' pictures every few milliseconds, so
+no note repeats for long, and what you hear is mostly a low buzz at the rate it hops. Mono fixes
+that: one trace at the melody note's pitch draws the whole picture, so the output repeats exactly at
+that pitch. The trade is detail: a trace has 48,000 ÷ pitch samples at 48 kHz (about 180 for C4) for
+everything on screen, so higher notes draw a coarser picture. Christmas Carol is the scene in Mono.
+
+## Per-note outputs
+
+Besides the main pair, JTrace has eight more stereo outputs, **Note 1** to **Note 8** (X left, Y
+right). Output N is the N-th sounding note (by its place, the order notes took) drawing the whole
+picture, every held note's part, at its **own** pitch, the way Mono does for the newest note. So
+each output is one clean note with the full scene, and any one of them can go to a scope. In a host
+that supports multiple outputs (Bitwig: the device's chain/outputs), route the ones you want.
+
 ## Envelope
 
 An ADSR per note (ATTACK, DECAY, SUSTAIN, RELEASE), drawn with a dot for every sounding note. It sets
-each note's size, so a picture grows in and shrinks away. **ENV>DRAW** turns it into how much is
+each figure's size, so a picture grows in and shrinks away. A scene's parts are pieces of one world,
+so they don't grow or shrink: a part is there while its note sounds. **ENV>DRAW** turns it into how much is
 drawn instead: at 100% the picture sketches itself in as the note starts and unwinds as it ends.
 
 ## Output
@@ -117,11 +135,11 @@ for that.
 
 ## Presets
 
-19 factory presets plus Calibrate, in five groups: Init, **Flat** (Shape Shifter, Starburst, Rose
+20 factory presets plus Calibrate, in five groups: Init, **Flat** (Shape Shifter, Starburst, Rose
 Garden, Lissajous Lab, Spirograph, Sketch Pad, Soft Focus), **Solids** (Spinning Cubes, Pyramid
 Pluck, Octa Drone, Icosa Glass, Knot Theory, Globe Trotter, Tesseract, Wire Chorus), **Scenes**
-(Christmas Scene, Christmas Keys, where each key picks its layer, and Drawn In Snow, where the scene
-sketches itself in) and **Tools** (Calibrate). Your own are saved from the preset bar as `.jtpreset`
+(Christmas Scene, Christmas Keys, where each key picks its layer, Christmas Carol, in Mono for
+playing a tune, and Drawn In Snow, where the scene sketches itself in) and **Tools** (Calibrate). Your own are saved from the preset bar as `.jtpreset`
 files in the JTrace preset folder.
 
 ## Making presets with an agent (MCP)

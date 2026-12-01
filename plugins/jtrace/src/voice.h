@@ -109,6 +109,53 @@ private:
    uint32_t held_ = 0, slice_ = 144, overrun_ = 1440;
 };
 
+// MONO: one trace at the lead note's pitch draws every sounding note's picture, one after another
+// along the trace, each given time by its length so the beam keeps one speed. The output repeats
+// exactly at the lead's pitch, so that is the one note heard, and every note's picture shows.
+// Unsmoothed (see Focus). Returns the voice drawing, or -1.
+template <typename Voices>
+int monoPoint(Voices &voices, const bool *active, int count, int lead, float &x, float &y) {
+   x = y = 0.0f;
+   if (lead < 0 || !active[lead])
+      return -1;
+   float total = 0.0f;
+   for (int v = 0; v < count; ++v)
+      if (active[v])
+         total += voices[v].pathLength();
+   if (total <= 0.0f)
+      return -1;
+   float target = float(voices[lead].phase()) * total;
+   for (int v = 0; v < count; ++v) {
+      if (!active[v])
+         continue;
+      const float len = voices[v].pathLength();
+      if (len <= 0.0f)
+         continue;
+      if (target < len) {
+         voices[v].rawPoint(target / len, x, y);
+         return v;
+      }
+      target -= len;
+   }
+   return -1;
+}
+
+// FOCUS for a beam made from several voices' pictures: a one-pole low pass on X and Y.
+struct Focus {
+   float x = 0.0f, y = 0.0f;
+   void process(float smoothing, float &px, float &py) {
+      if (smoothing >= 1.0f) {
+         x = px;
+         y = py;
+      } else {
+         x += smoothing * (px - x);
+         y += smoothing * (py - y);
+      }
+      px = x;
+      py = y;
+   }
+};
+
 // What happens to X and Y on the way out, for a real scope: the level, AC coupling (the picture kept
 // centred, as an AC-coupled output would), the flips and swap for a scope wired differently, and a
 // hard clip (a soft one would bend the picture's edges).
@@ -245,29 +292,16 @@ public:
    // The voice's beam is about to go out after another's: its smoothing starts from where it is, not
    // from where it was last time it was out.
    void enterBeam() { fresh_ = true; }
+   // Where the trace is, 0..1, and the length of what it draws (on screen, with any blanking): MONO
+   // spreads one note's trace over every note's picture by these.
+   double phase() const { return phase_; }
+   float pathLength() const { return total_; }
 
    // Where this voice's beam is now, in -1..1 (before the output level). The beam runs at one speed
    // across the screen along the lines it can see, and jumps (in no time) across the rest.
    void point(float &x, float &y) {
       float px = 0.0f, py = 0.0f;
-      if (total_ > 0.0f) {
-         const float a = float(settings_.envToDraw);
-         // ENV TO DRAW hands the envelope over from the picture's size to how much of it is drawn.
-         const double drawn = settings_.draw * (1.0 - a * (1.0 - envLevel_));
-         const float target = float(phase_ * std::clamp(drawn, 0.001, 1.0)) * total_;
-         // The segment the target falls in: the last whose running length is at or below it.
-         const int i = int(std::upper_bound(run_, run_ + kPoints + 1, target) - run_) - 1;
-         const int k = std::clamp(i, 0, kPoints - 1), j = (k + 1) % kPoints;
-         const float len = run_[k + 1] - run_[k];
-         const float u = len > 0.0f ? std::clamp((target - run_[k]) / len, 0.0f, 1.0f) : 0.0f;
-         // Across a gap (a jump, or lines out of sight) the beam heads for where drawing starts again.
-         const int to = gapTo_[k] >= 0 ? gapTo_[k] : j;
-         px = xy_[2 * k] + (xy_[2 * to] - xy_[2 * k]) * u;
-         py = xy_[2 * k + 1] + (xy_[2 * to + 1] - xy_[2 * k + 1]) * u;
-      }
-      const float size = (envLevel_ + float(settings_.envToDraw) * (1.0f - envLevel_)) * gain_;
-      px *= size;
-      py *= size;
+      rawPoint(phase_, px, py);
       if (fresh_ || smooth_ >= 1.0f) {
          sx_ = px;
          sy_ = py;
@@ -278,6 +312,34 @@ public:
       }
       x = sx_;
       y = sy_;
+   }
+   // FOCUS's smoothing, per sample: 1 is none.
+   float smoothing() const { return smooth_; }
+
+   // Where the beam is at `phase` (0..1) along this voice's trace, unsmoothed.
+   void rawPoint(double phase, float &px, float &py) const {
+      px = py = 0.0f;
+      if (total_ > 0.0f) {
+         const float a = float(settings_.envToDraw);
+         // ENV TO DRAW hands the envelope over from the picture's size to how much of it is drawn.
+         const double drawn = settings_.draw * (1.0 - a * (1.0 - envLevel_));
+         const float target = float(phase * std::clamp(drawn, 0.001, 1.0)) * total_;
+         // The segment the target falls in: the last whose running length is at or below it.
+         const int i = int(std::upper_bound(run_, run_ + kPoints + 1, target) - run_) - 1;
+         const int k = std::clamp(i, 0, kPoints - 1), j = (k + 1) % kPoints;
+         const float len = run_[k + 1] - run_[k];
+         const float u = len > 0.0f ? std::clamp((target - run_[k]) / len, 0.0f, 1.0f) : 0.0f;
+         // Across a gap (a jump, or lines out of sight) the beam heads for where drawing starts again.
+         const int to = gapTo_[k] >= 0 ? gapTo_[k] : j;
+         px = xy_[2 * k] + (xy_[2 * to] - xy_[2 * k]) * u;
+         py = xy_[2 * k + 1] + (xy_[2 * to + 1] - xy_[2 * k + 1]) * u;
+      }
+      // A scene's layer is part of one world, so it never grows or shrinks: it's there while the note
+      // sounds (ENV TO DRAW can still sketch it in). A figure takes its size from the envelope.
+      const bool scene = figure_ && figure_->scene;
+      const float size = scene ? 1.0f : (envLevel_ + float(settings_.envToDraw) * (1.0f - envLevel_)) * gain_;
+      px *= size;
+      py *= size;
    }
 
 private:

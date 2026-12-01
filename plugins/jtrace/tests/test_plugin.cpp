@@ -263,6 +263,25 @@ int main() {
       JCLAP_CHECK(peak > 0.02f);
    }
 
+   // MONO: two notes of a scene, both pictures drawn, but in one trace at the newest note's pitch, so
+   // the output repeats at C4's period (183.5 samples), not the low note's or their mix.
+   {
+      jclap::core::TestHost mh(clap_entry, "com.jeffmhopkins.jclap.jtrace");
+      Run mono{mh, {}, {}, {}};
+      mh.setParam(kShape, double(kFirstScene));
+      mh.setParam(kPoly, 2.0);
+      mh.setParam(kCoupling, 0.0);
+      mh.setParam(kMotion, 0.0);
+      mh.setParam(kAnimate, 2.0);
+      mh.setParam(kAttack, 1.0);
+      mh.note(CLAP_EVENT_NOTE_ON, 43, 1.0, 1); // G2: the house
+      mh.note(CLAP_EVENT_NOTE_ON, 60, 1.0, 2); // C4: the tree, and the pitch
+      mono(9600);
+      mono(9600);
+      JCLAP_CHECK(mono.peak() > 0.05);
+      JCLAP_CHECK(std::abs(mono.period(150, 260) - 183.5) <= 1.5);
+   }
+
    // The Christmas house is solid: from out in the garden its walls hide the tree, but the room
    // shows through the open doorway, and the house's own front lines still show.
    {

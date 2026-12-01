@@ -32,7 +32,7 @@ inline const std::vector<Preset> &factoryPresets() {
                        kCube = 6, kTetrahedron = 7, kOctahedron = 8, kIcosahedron = 9, kTorusKnot = 10,
                        kGlobe = 11, kHypercube = 12, kChristmas = 13, kCalibrateShape = 14;
       constexpr double kStep = 1, kFreeze = 2;
-      constexpr double kNote = 1, kKey = 1, kSum = 1;
+      constexpr double kNote = 1, kKey = 1, kSum = 1, kMono = 2;
       const auto hz = rateValue;
       std::vector<Preset> p;
 
@@ -80,6 +80,10 @@ inline const std::vector<Preset> &factoryPresets() {
       p.push_back({"Christmas Keys", "Scenes",
                    {{kShape, kChristmas}, {kRestart, kNote}, {kPick, kKey}, {kSize, 0.95},
                     {kAttack, 30}, {kRelease, 2500}, {kVelocity, 0.2}, {kSlice, 2.0}}});
+      // MONO: the tune sets the pitch of the whole scene, and the held notes choose what's drawn.
+      p.push_back({"Christmas Carol", "Scenes",
+                   {{kShape, kChristmas}, {kPoly, kMono}, {kRestart, kNote}, {kSize, 0.95}, {kAttack, 5},
+                    {kRelease, 600}, {kVelocity, 0.0}}});
       p.push_back({"Drawn In Snow", "Scenes",
                    {{kShape, kChristmas}, {kRestart, kNote}, {kSize, 0.95}, {kAttack, 1500},
                     {kRelease, 2500}, {kEnvToDraw, 1.0}, {kVelocity, 0.0}, {kSlice, 2.0}}});

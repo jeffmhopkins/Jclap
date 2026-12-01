@@ -64,6 +64,8 @@ struct Slot {
    double mod[kParamCount] = {};
    // Its place among the sounding notes (see freeSlotIndex).
    int slotIndex = 0;
+   // When it started, in notes started: the newest held note leads with LEAD.
+   uint64_t order = 0;
    // When it started, for stealing the oldest.
    uint64_t started = 0;
    bool ended = true; // NOTE_END already sent
@@ -128,6 +130,10 @@ public:
       time_ = 0.0;
       output_.setSampleRate(sampleRate);
       output_.reset();
+      for (OutputStage &o : noteOutputs_) {
+         o.setSampleRate(sampleRate);
+         o.reset();
+      }
       beam_.reset();
       publishVoices();
       return true;
@@ -142,13 +148,21 @@ public:
       pendingCount_ = 0;
    }
 
-   // An instrument: notes in, stereo out.
-   uint32_t audioPortsCount(bool isInput) const override { return isInput ? 0 : 1; }
+   // An instrument: notes in, and out the main stereo pair (X, Y), then one pair per note: note N's
+   // output is the N-th sounding note (by its place) tracing the whole picture at its own pitch.
+   uint32_t audioPortsCount(bool isInput) const override { return isInput ? 0 : 1 + kVoiceCount; }
    bool audioPortsInfo(uint32_t index, bool isInput, clap_audio_port_info_t *info) const override {
-      if (!Plugin::audioPortsInfo(index, isInput, info))
+      if (isInput || index >= 1 + kVoiceCount)
+         return false;
+      if (!Plugin::audioPortsInfo(0, isInput, info))
          return false;
       // No input to share a buffer with.
       info->in_place_pair = CLAP_INVALID_ID;
+      if (index > 0) {
+         info->id = index;
+         info->flags = 0; // not the main port
+         std::snprintf(info->name, sizeof(info->name), "Note %u (X, Y)", index);
+      }
       return true;
    }
    uint32_t notePortsCount(bool isInput) const override { return isInput ? 1 : 0; }
@@ -341,6 +355,17 @@ public:
          left = proc->audio_outputs[0].data32[0];
          right = proc->audio_outputs[0].channel_count > 1 ? proc->audio_outputs[0].data32[1] : nullptr;
       }
+      // The per-note outputs the host has connected.
+      float *noteLeft[kVoiceCount] = {}, *noteRight[kVoiceCount] = {};
+      bool anyNoteOut = false;
+      for (uint32_t p = 1; p < proc->audio_outputs_count && p <= uint32_t(kVoiceCount); ++p) {
+         const clap_audio_buffer_t &b = proc->audio_outputs[p];
+         if (b.data32 && b.channel_count > 0) {
+            noteLeft[p - 1] = b.data32[0];
+            noteRight[p - 1] = b.channel_count > 1 ? b.data32[1] : nullptr;
+            anyNoteOut = true;
+         }
+      }
 
       // Events are sample accurate: render up to each one, then apply it.
       const clap_input_events_t *in = proc->in_events;
@@ -366,6 +391,8 @@ public:
             scopeFrame_[0] = x;
             scopeFrame_[1] = y;
             scope_.write(scopeFrame_, 2);
+            if (anyNoteOut)
+               renderNoteOutputs(i, noteLeft, noteRight);
          }
          start = std::max(end, start + 1);
       }
@@ -389,6 +416,19 @@ public:
 
 private:
    // One output frame: X and Y, before the output level.
+   // The newest note still held, or else the newest sounding: with MONO, its pitch is the one heard.
+   int leadVoice() const {
+      int lead = -1;
+      for (int pass = 0; pass < 2 && lead < 0; ++pass)
+         for (int v = 0; v < kVoiceCount; ++v) {
+            const TraceVoice &tv = slots_[v].voice;
+            if (tv.isActive() && (pass == 1 || !tv.isReleasing()) &&
+                (lead < 0 || slots_[v].order > slots_[lead].order))
+               lead = v;
+         }
+      return lead;
+   }
+
    void renderFrame(float &x, float &y) {
       bool active[kVoiceCount], wrapped[kVoiceCount];
       for (int v = 0; v < kVoiceCount; ++v) {
@@ -408,21 +448,61 @@ private:
             }
          return;
       }
-      // SHARE: the notes take turns on the beam (see BeamShare).
       struct Voices {
          Slot *slots;
          TraceVoice &operator[](int i) { return slots[i].voice; }
       } voices{slots_};
+      if (mono_) {
+         const int lead = leadVoice();
+         monoPoint(voices, active, kVoiceCount, lead, x, y);
+         monoFocus_.process(lead >= 0 ? slots_[lead].voice.smoothing() : 1.0f, x, y);
+         return;
+      }
+      // SHARE: the notes take turns on the beam (see BeamShare).
+      // With LEAD, the newest note still held keeps the beam longer each time round.
       const int beam = beam_.next(voices, active, wrapped, kVoiceCount);
       if (beam >= 0)
          slots_[beam].voice.point(x, y);
    }
 
+   // Each per-note output: the voice in that place (its slot index) leading a MONO trace of every
+   // sounding note's picture, at its own pitch. Silent while no note holds that place.
+   void renderNoteOutputs(uint32_t i, float *const *noteLeft, float *const *noteRight) {
+      bool active[kVoiceCount];
+      for (int v = 0; v < kVoiceCount; ++v)
+         active[v] = slots_[v].voice.isActive();
+      struct Voices {
+         Slot *slots;
+         TraceVoice &operator[](int k) { return slots[k].voice; }
+      } voices{slots_};
+      for (int place = 0; place < kVoiceCount; ++place) {
+         if (!noteLeft[place] && !noteRight[place])
+            continue;
+         int lead = -1;
+         for (int v = 0; v < kVoiceCount && lead < 0; ++v)
+            if (active[v] && slots_[v].slotIndex == place)
+               lead = v;
+         float x = 0.0f, y = 0.0f;
+         if (lead >= 0) {
+            monoPoint(voices, active, kVoiceCount, lead, x, y);
+            noteFocus_[place].process(slots_[lead].voice.smoothing(), x, y);
+         }
+         noteOutputs_[place].process(x, y);
+         if (noteLeft[place])
+            noteLeft[place][i] = x;
+         if (noteRight[place])
+            noteRight[place][i] = y;
+      }
+   }
+
    // Every sounding voice takes the current params, and its note's bend, pressure and timbre.
    void configureVoices() {
       output_.configure([this](clap_id id) { return value(id); });
-      share_ = choice(kPoly) == 0;
+      share_ = choice(kPoly) != 1;
+      mono_ = choice(kPoly) == 2;
       beam_.setSlice(value(kSlice) / 1000.0, sampleRate_);
+      for (OutputStage &o : noteOutputs_)
+         o.configure([this](clap_id id) { return value(id); });
       for (Slot &s : slots_) {
          if (s.voice.isActive())
             configure(s);
@@ -772,6 +852,7 @@ private:
       // Its place among the sounding notes: the lowest one free. A retrigger keeps its own.
       if (!s.voice.isActive())
          s.slotIndex = freeSlotIndex(&s);
+      s.order = ++notesStarted_;
       configure(s);
       s.voice.start(pitchOf(s), gainOf(s), s.slotIndex, key, time_);
    }
@@ -863,6 +944,11 @@ private:
          cycle = share_ ? cycle + std::min(std::max(slice, samples), slice + 0.03 * sampleRate_)
                         : std::max(cycle, samples);
       }
+      // MONO: the whole picture is drawn in one trace of the lead note.
+      if (mono_) {
+         const int lead = leadVoice();
+         fewest = cycle = lead >= 0 ? slots_[lead].voice.samplesPerTrace() : 0.0;
+      }
       traceSamples_.store(static_cast<float>(fewest));
       traceJumps_.store(jumps);
       traceRefresh_.store(cycle > 0.0 ? static_cast<float>(sampleRate_ / cycle) : 0.0f);
@@ -884,7 +970,13 @@ private:
    // Seconds since activation: the clock free-running pictures move by.
    double time_ = 0.0;
    OutputStage output_;
-   bool share_ = true;
+   bool share_ = true, mono_ = false;
+   Focus monoFocus_;
+   // The per-note outputs: each note's own trace drawing every note's picture (as MONO does), so
+   // each output is one clean pitch with the whole picture.
+   OutputStage noteOutputs_[kVoiceCount];
+   Focus noteFocus_[kVoiceCount];
+   uint64_t notesStarted_ = 0;
    BeamShare beam_;
    float scopeFrame_[2] = {};
 
