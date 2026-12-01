@@ -25,16 +25,17 @@ each note's copy a little differently.
   morph into one another (a triangle to a square to a pentagon...).
 - **Solids**: Cube, Tetrahedron, Octahedron, Icosahedron, Torus Knot, Globe and Hypercube, wireframes
   turning in depth (the hypercube rotating through the fourth dimension).
-- **Scenes**: Christmas, a cottage on a snowy night that the camera drifts through on a one-minute
-  loop: from the fire down to the presents, up the tree to its star, out through the open door into
-  the garden by the snowman, wide on the glowing house, up to the moon as Santa's sleigh crosses it,
-  round the far side and back in through the gate. A scene has eight layers, and **each note draws
-  one**: House (with its fence, gate and curling chimney smoke), Tree (turning on its stand),
-  Fireplace (the fire flickers), Presents (and the wreath over the mantel), Lights (along the eaves
-  and round the tree), Outdoors (pines and the snowman, swaying in the wind), Snow (falling) and Sky
-  (moon, twinkling stars and the sleigh), all seen through the same moving camera. Hold more notes to
-  fill the scene in. The house is solid, though drawn in wire: its walls and roof hide what's behind them, so from the garden you see into the room only through the open door and the windows, and from inside you see out the same way. Every layer is drawn in as few strokes as it can be (most are one or two), so on
-  an analog scope there are few jump lines.
+- **Scenes**: Christmas, a simple line drawing made for a scope: a cottage with its door open, a
+  tree with a star, a fire in the hearth, a present, lights along the gable, snowy hills with a pine,
+  falling snow, and a crescent moon with a few stars. The camera drifts through it on a one-minute
+  loop: from the fire back across the room and out through the door, up to see the house under the
+  moon, round the garden and back in. A scene has eight layers (House, Tree, Fireplace, Presents,
+  Lights, Outdoors, Snow and Sky), all seen through the same moving camera. With Share or Sum **each
+  note draws one**, so more notes fill the scene in; with Mono the whole scene is always drawn. The
+  house is solid, though drawn in wire: its walls and roof hide what's behind them, so from outside
+  you see into the room only through the doorway. Every layer is one or two long strokes, each
+  starting near where the last ended, so a whole view is a few bold lines with few jumps, enough to
+  read clearly in the 250 to 370 samples a low melody note has for it.
 - **Tools**: Calibrate, a still test picture for setting up a scope (see [On a real scope](#on-a-real-scope)).
 
 The PICTURE controls:

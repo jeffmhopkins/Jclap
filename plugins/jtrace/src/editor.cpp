@@ -163,7 +163,9 @@ public:
          places_.erase(std::unique(places_.begin(), places_.end(),
                                    [&](int a, int b) { return a % fig.parts.size() == b % fig.parts.size(); }),
                        places_.end());
-         if (places_.size() >= fig.parts.size())
+         // MONO draws a scene whole whatever is held.
+         const bool mono = static_cast<int>(host_.paramValue(kPoly) + 0.5) == 2;
+         if (mono || places_.size() >= fig.parts.size())
             caption = "the whole scene, " + std::to_string(fig.parts.size()) + " parts";
          else
             for (int p : places_)
