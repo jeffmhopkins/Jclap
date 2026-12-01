@@ -50,6 +50,10 @@ and plugins that need a panel get one from the shared GUI library.
 <td align="center" valign="top"><a href="plugins/jcomp"><img src="plugins/jcomp/docs/panel.png" width="333" alt="JComp panel"></a><br><b>JComp</b></td>
 <td align="center" valign="top"><a href="plugins/jcomp"><img src="plugins/jcomp/docs/panel-chords.png" width="333" alt="JComp's CHORDS tab"></a><br><b>JComp (CHORDS tab)</b></td>
 </tr>
+<tr>
+<td align="center" valign="top"><a href="plugins/jtrace"><img src="plugins/jtrace/docs/panel.png" width="320" alt="JTrace panel"></a><br><b>JTrace</b></td>
+<td></td>
+</tr>
 </table>
 
 Panels are shown at one-third size. They are the screenshot-test references, so they always match the current build.
@@ -69,6 +73,7 @@ Panels are shown at one-third size. They are the screenshot-test references, so 
 | [JComp](plugins/jcomp) | Note effect | Accompaniment generator for keys, organ, guitar or pads, the chord-playing partner to JDrummer: 25 genres and 87 styles in 4/4, 3/4 and 6/8 (every one a preset, each sourced from published research and transcriptions), played by thirteen players, whole songs of seven sections with their own progressions, fills up and down and an ending, voiced with voice leading (close, drop 2, shells, quartal, spread, rootless, octaves, guitar grips, inside low-interval limits), passing runs into changes, chords from the progression, from what you hold or both, rhythm from its own takes or from a bass line, mutated five children at a time, every hit editable, following the host or running free |
 | [Basic Synth](plugins/basic-synth) | Instrument | Eight-voice MPE synth: dual detunable oscillators, key-tracking filter, VCA, two looping envelopes and an LFO |
 | [JTunnel](plugins/jtunnel) | Audio effect | Sends a track's audio and MIDI over the network to other JTunnels (found by name over mDNS), or plays what one sends, with Opus or PCM, a drift-following buffer for Wi-Fi, and redundancy against loss, plus a side channel that carries Bitwig's clip grid, transport and selected device (through its controller extension) for a streaming app to draw |
+| [JTrace](plugins/jtrace) | Instrument | Eight-voice MPE oscilloscope synth for a real XY scope: every patch is animated wireframe line art (morphing figures, turning solids, and a Christmas scene the camera drifts through, one layer a note), each note's pitch how fast its picture is traced, with notes sharing the beam, settings for analog scopes and AC-coupled interfaces, and an MCP server for agents to make presets |
 | [Polar XY](plugins/polar-xy) | Note effect | Turns two XY CCs into angle/radius CCs for Omnisphere's Orb ([manual](plugins/polar-xy/docs/PolarXY-User-Manual.pdf)) |
 
 ## Download and install
