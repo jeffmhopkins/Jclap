@@ -263,6 +263,21 @@ int main() {
       JCLAP_CHECK(peak > 0.02f);
    }
 
+   // The Christmas house is solid: from out in the garden its walls hide the tree, but the room
+   // shows through the open doorway, and the house's own front lines still show.
+   {
+      const Solid &house = figures()[kFirstScene].solids.at(0);
+      const P3 garden{0.0f, 1.5f, 15.0f}, room{0.0f, 1.5f, 0.0f};
+      JCLAP_CHECK(house.blocks(garden, house.inside(garden), P3{-2.1f, 1.0f, -2.8f}));  // the tree
+      JCLAP_CHECK(!house.blocks(garden, house.inside(garden), P3{0.0f, 1.0f, -4.4f})); // through the door
+      JCLAP_CHECK(!house.blocks(garden, house.inside(garden), P3{-3.5f, 2.7f, 4.5f})); // a front corner
+      JCLAP_CHECK(house.blocks(garden, house.inside(garden), P3{3.5f, 0.0f, -4.5f}));  // a back corner
+      // From inside, the room is all in view, and the garden only through the doorway and windows.
+      JCLAP_CHECK(house.inside(room) && !house.blocks(room, true, P3{-2.1f, 1.0f, -2.8f}));
+      JCLAP_CHECK(house.blocks(room, true, P3{-12.0f, 1.5f, 12.0f}));
+      JCLAP_CHECK(!house.blocks(room, true, P3{0.0f, 1.0f, 12.0f}));
+   }
+
    // BLANK: the calibration picture's jumps (square to circle to cross) are crossed in steps rather
    // than at once, and FLIP X mirrors the picture.
    {

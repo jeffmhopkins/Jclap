@@ -289,6 +289,7 @@ private:
       if (figure_->scene)
          index = settings_.pickByKey ? (key_ % 12) % parts : slot_ % parts;
       part_ = &figure_->parts[std::clamp(index, 0, parts - 1)];
+      occludeCountdown_ = 0;
    }
 
    void updatePlacement(double clock) {
@@ -313,8 +314,10 @@ private:
          const double whole = std::floor(f), u = f - whole;
          f = whole + u * u * (3.0 - 2.0 * u);
       }
-      projectPart(*part_, f, t * settings_.place.motion, v, xy_, seen_);
-      // The running length along the drawn, seen segments; jumps and hidden ones take none.
+      // Hidden lines are worked out every fourth step (about 5 ms at 48 kHz), and always the first.
+      const bool occlude = occludeCountdown_ <= 0;
+      occludeCountdown_ = occlude ? 3 : occludeCountdown_ - 1;
+      projectPart(*part_, f, t * settings_.place.motion, v, xy_, seen_, &figure_->solids, hidden_, occlude);
       // The running length along the drawn, seen segments. A gap (a jump between strokes, or lines
       // out of sight) takes no time, or with BLANK, that many samples for the beam to cross it.
       float drawnLength = 0.0f;
@@ -379,6 +382,8 @@ private:
    uint8_t seen_[kPoints] = {};
    float run_[kPoints + 1] = {};
    uint8_t drawn_[kPoints] = {};
+   uint8_t hidden_[kPoints] = {};
+   int occludeCountdown_ = 0;
    int16_t gapTo_[kPoints] = {};
    int gaps_ = 0;
    float total_ = 0.0f;

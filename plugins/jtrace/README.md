@@ -33,7 +33,7 @@ each note's copy a little differently.
   Fireplace (the fire flickers), Presents (and the wreath over the mantel), Lights (along the eaves
   and round the tree), Outdoors (pines and the snowman, swaying in the wind), Snow (falling) and Sky
   (moon, twinkling stars and the sleigh), all seen through the same moving camera. Hold more notes to
-  fill the scene in. Every layer is drawn in as few strokes as it can be (most are one or two), so on
+  fill the scene in. The house is solid, though drawn in wire: its walls and roof hide what's behind them, so from the garden you see into the room only through the open door and the windows, and from inside you see out the same way. Every layer is drawn in as few strokes as it can be (most are one or two), so on
   an analog scope there are few jump lines.
 - **Tools**: Calibrate, a still test picture for setting up a scope (see [On a real scope](#on-a-real-scope)).
 

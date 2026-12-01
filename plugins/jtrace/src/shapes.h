@@ -90,6 +90,87 @@ struct CameraKey {
    P3 position, target;
 };
 
+// A solid face in a scene: a parallelogram (origin + a u + b v, a and b 0..1) or, with `triangle`, a
+// triangle (a + b <= 1). It hides whatever is behind it, so the walls of a wireframe house are opaque.
+struct Occluder {
+   P3 origin, u, v;
+   bool triangle = false;
+
+   // True when the line from `eye` to `p` passes through the face before it gets (nearly) to `p`. A
+   // point on the face itself, or within a few centimetres in front of it, still shows.
+   bool blocks(P3 eye, P3 p) const {
+      const P3 d = p - eye, n = cross(u, v);
+      const float denom = dot(n, d);
+      if (std::fabs(denom) < 1e-9f)
+         return false;
+      const float t = dot(n, origin - eye) / denom;
+      const float len = std::sqrt(dot(d, d));
+      if (t <= 1e-4f || t >= 1.0f - 0.03f / std::max(len, 1e-3f))
+         return false;
+      const P3 h = eye + d * t - origin;
+      const float uu = dot(u, u), uv = dot(u, v), vv = dot(v, v), hu = dot(h, u), hv = dot(h, v);
+      const float det = uu * vv - uv * uv;
+      if (det <= 0.0f)
+         return false;
+      const float a = (hu * vv - hv * uv) / det, b = (hv * uu - hu * uv) / det;
+      if (a < 0.0f || b < 0.0f)
+         return false;
+      return triangle ? a + b <= 1.0f : a <= 1.0f && b <= 1.0f;
+   }
+};
+
+// A solid made of faces (a house), boxed for speed: a line that misses the box can't be hidden by
+// it, and when the solid is convex, nor can a line from inside it to inside it.
+struct Solid {
+   P3 low, high;
+   bool convex = false;
+   std::vector<Occluder> faces;
+   // For a convex solid, the planes that bound it beyond its box (a roof's slopes), each a point on
+   // it and its outward normal.
+   std::vector<std::pair<P3, P3>> planes;
+
+   bool inside(P3 p) const {
+      if (!(p.x > low.x && p.x < high.x && p.y > low.y && p.y < high.y && p.z > low.z && p.z < high.z))
+         return false;
+      for (const auto &[at, normal] : planes)
+         if (dot(p - at, normal) > 0.0f)
+            return false;
+      return true;
+   }
+   // Whether the line from a to b passes through the box at all (slabs).
+   bool crosses(P3 a, P3 b) const {
+      float t0 = 0.0f, t1 = 1.0f;
+      const float pa[3] = {a.x, a.y, a.z}, pb[3] = {b.x, b.y, b.z}, lo[3] = {low.x, low.y, low.z},
+                  hi[3] = {high.x, high.y, high.z};
+      for (int k = 0; k < 3; ++k) {
+         const float d = pb[k] - pa[k];
+         if (std::fabs(d) < 1e-9f) {
+            if (pa[k] < lo[k] || pa[k] > hi[k])
+               return false;
+            continue;
+         }
+         float u = (lo[k] - pa[k]) / d, w = (hi[k] - pa[k]) / d;
+         if (u > w)
+            std::swap(u, w);
+         t0 = std::max(t0, u);
+         t1 = std::min(t1, w);
+         if (t0 > t1)
+            return false;
+      }
+      return true;
+   }
+   bool blocks(P3 eye, bool eyeInside, P3 p) const {
+      if (convex && eyeInside && inside(p))
+         return false;
+      if (!crosses(eye, p))
+         return false;
+      for (const Occluder &o : faces)
+         if (o.blocks(eye, p))
+            return true;
+      return false;
+   }
+};
+
 struct Figure {
    std::string name;
    // A scene is a world in metres that a camera drifts through, each note drawing one layer of it.
@@ -97,6 +178,8 @@ struct Figure {
    std::vector<Part> parts; // one for a geometric figure
    std::vector<CameraKey> journey; // a scene's camera path, a loop, one key every kSecondsPerKey
    double secondsPerKey = 6.0;
+   // A scene's solid faces (walls, a roof): lines behind them, from the camera, are hidden.
+   std::vector<Solid> solids;
    // Held exactly in place: no drift, breathing or rocking (the calibration picture).
    bool still = false;
 };
@@ -824,7 +907,17 @@ inline View view(const Figure &fig, const Part &part, double t, double travel, i
 
 // Puts a part on the screen: `frame` is how far through its frames (wrapping; the fraction blends
 // two), `t` seconds of its strokes' own motion. Fills `xy` (x, y for each point) and `seen`.
-inline void projectPart(const Part &part, double frame, double t, const View &v, float *xy, uint8_t *seen) {
+// `hidden`, when given, is each point's hidden-line result from the figure's occluders: worked out
+// afresh when `occlude` is set, and used as it stands otherwise (it is costly, so done every few
+// control steps).
+inline void projectPart(const Part &part, double frame, double t, const View &v, float *xy, uint8_t *seen,
+                        const std::vector<Solid> *solids = nullptr, uint8_t *hidden = nullptr,
+                        bool occlude = false) {
+   const bool solid = solids && !solids->empty() && hidden && v.camera;
+   bool eyeInside[4] = {};
+   if (solid)
+      for (size_t k = 0; k < solids->size() && k < 4; ++k)
+         eyeInside[k] = (*solids)[k].inside(v.eye);
    const int frames = int(part.frames.size());
    double f = std::fmod(frame, double(frames));
    if (f < 0)
@@ -879,6 +972,19 @@ inline void projectPart(const Part &part, double frame, double t, const View &v,
          }
       }
       seen[i] = v.project(p, xy[2 * i], xy[2 * i + 1]) ? 1 : 0;
+      if (solid) {
+         if (occlude) {
+            hidden[i] = 0;
+            if (seen[i])
+               for (size_t k = 0; k < solids->size() && k < 4; ++k)
+                  if ((*solids)[k].blocks(v.eye, eyeInside[k], p)) {
+                     hidden[i] = 1;
+                     break;
+                  }
+         }
+         if (hidden[i])
+            seen[i] = 0;
+      }
    }
 }
 

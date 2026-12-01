@@ -764,10 +764,56 @@ inline Drawing sky(int frame, P3 crossing, float period, float when) {
    return d;
 }
 
+// The house's solid faces: walls with the doorway and windows left open, the gables and the roof.
+// From outside you see in only through those; from inside, out the same way.
+inline Solid houseSolid() {
+   const float W = kW, D = kD, H = kH;
+   std::vector<Occluder> o;
+   // A wall facing along z (front or back), between x0..x1 and y0..y1.
+   const auto across = [&](float z, float x0, float x1, float y0, float y1) {
+      o.push_back({{x0, y0, z}, {x1 - x0, 0, 0}, {0, y1 - y0, 0}});
+   };
+   // A wall facing along x (a side), between z0..z1 and y0..y1.
+   const auto along = [&](float x, float z0, float z1, float y0, float y1) {
+      o.push_back({{x, y0, z0}, {0, 0, z1 - z0}, {0, y1 - y0, 0}});
+   };
+   // The front, round the doorway and the two windows.
+   across(D, -W, -kDoor, 0, 1.0f);
+   across(D, kDoor, W, 0, 1.0f);
+   for (float sg : {-1.0f, 1.0f}) {
+      const float a = sg < 0 ? -W : 2.6f, b = sg < 0 ? -2.6f : W, c = sg < 0 ? -1.5f : kDoor, d = sg < 0 ? -kDoor : 1.5f;
+      across(D, a, b, 1.0f, 1.9f);
+      across(D, c, d, 1.0f, 1.9f);
+   }
+   across(D, -W, -kDoor, 1.9f, kDoorH);
+   across(D, kDoor, W, 1.9f, kDoorH);
+   across(D, -W, W, kDoorH, H);
+   // The back, whole.
+   across(-D, -W, W, 0, H);
+   // The sides, each round its window (as house() draws them).
+   for (float x : {-W, W}) {
+      const float z0 = x < 0 ? -0.1f : -1.2f, z1 = z0 + 1.4f;
+      along(x, -D, D, 0, 1.0f);
+      along(x, -D, z0, 1.0f, 1.9f);
+      along(x, z1, D, 1.0f, 1.9f);
+      along(x, -D, D, 1.9f, H);
+   }
+   // The gables, and the two slopes of the roof.
+   for (float z : {-D, D})
+      o.push_back({{-W, H, z}, {2.0f * W, 0, 0}, {W, kRidge - H, 0}, true});
+   o.push_back({{-W, H, -D}, {0, 0, 2.0f * D}, {W, kRidge - H, 0}});
+   o.push_back({{W, H, -D}, {0, 0, 2.0f * D}, {-W, kRidge - H, 0}});
+   // The house is convex, so a line from inside it to inside it is never hidden by it.
+   Solid solid{{-W - 0.01f, -0.01f, -D - 0.01f}, {W + 0.01f, kRidge + 0.01f, D + 0.01f}, true, o, {}};
+   solid.planes = {{{-W, H, 0}, {-(kRidge - H), W, 0}}, {{W, H, 0}, {kRidge - H, W, 0}}};
+   return solid;
+}
+
 inline Figure christmas() {
    Figure f;
    f.name = "Christmas";
    f.scene = true;
+   f.solids = {houseSolid()};
    // The journey, a loop: by the fire, down to the tree and presents, up to the star, round to the
    // open door and out through it, down the path past the snowman, wide on the house glowing in the
    // snow, craning up to the moon as the sleigh crosses it, round the far side, and back in.
